@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrice Parties Prenantes — NFC + Digital Twin</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #FAFAF8;
+  --ink: #1A1A18;
+  --ink-mid: #4A4A44;
+  --ink-dim: #888880;
+  --border: #E8E8E2;
+
+  --q1-bg: #FFF8F0;  --q1-border: #F5C87A;  --q1-dot: #D97706;  /* Fort/Fort — amber */
+  --q2-bg: #F0F4FF;  --q2-border: #93B4F8;  --q2-dot: #2563EB;  /* Fort/Faible — blue */
+  --q3-bg: #F0FBF5;  --q3-border: #6EE7A8;  --q3-dot: #059669;  /* Faible/Fort — green */
+  --q4-bg: #F5F5F3;  --q4-border: #C8C8C0;  --q4-dot: #888880;  /* Faible/Faible — gray */
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html { font-size:16px; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  padding: 48px 40px 80px;
+  line-height: 1.6;
+}
+
+/* ── Header ── */
+.header {
+  max-width: 1100px;
+  margin: 0 auto 52px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding-bottom: 28px;
+  border-bottom: 1.5px solid var(--border);
+}
+.header-left {}
+.header-eyebrow {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px; color: var(--ink-dim);
+  letter-spacing: .12em; text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.header-title {
+  font-family: 'Instrument Serif', serif;
+  font-size: 38px; line-height: 1.1;
+  color: var(--ink); letter-spacing: -0.02em;
+}
+.header-title em { font-style: italic; color: var(--ink-mid); }
+.header-sub {
+  margin-top: 8px;
+  font-size: 14px; color: var(--ink-dim); font-weight: 300;
+  max-width: 460px;
+}
+.header-legend {
+  display: flex; flex-direction: column; gap: 8px;
+  align-items: flex-end;
+}
+.legend-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--ink-mid);
+}
+.legend-dot {
+  width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+}
+
+/* ── Axes labels ── */
+.axes-wrap {
+  max-width: 1100px; margin: 0 auto;
+  position: relative;
+}
+.axis-x {
+  display: flex; align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 11px; font-weight: 600; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--ink-dim);
+  font-family: 'DM Mono', monospace;
+}
+.axis-x-line {
+  flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), var(--border), transparent);
+}
+.axis-x-arrow { font-size: 14px; }
+
+/* ── Grid ── */
+.matrix {
+  max-width: 1100px; margin: 0 auto;
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 16px;
+}
+
+/* ── Y axis ── */
+.axis-y {
+  grid-row: 1 / 3;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.axis-y-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 11px; font-weight: 600; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--ink-dim);
+  font-family: 'DM Mono', monospace;
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* ── Quadrant ── */
+.quadrant {
+  border-radius: 18px;
+  padding: 28px 28px 24px;
+  border: 1.5px solid var(--border);
+  display: flex; flex-direction: column; gap: 16px;
+  transition: box-shadow .2s ease;
+  position: relative;
+  overflow: hidden;
+}
+.quadrant:hover { box-shadow: 0 8px 40px rgba(0,0,0,.06); }
+
+.q1 { background: var(--q1-bg); border-color: var(--q1-border); }
+.q2 { background: var(--q2-bg); border-color: var(--q2-border); }
+.q3 { background: var(--q3-bg); border-color: var(--q3-border); }
+.q4 { background: var(--q4-bg); border-color: var(--q4-border); }
+
+/* Quadrant label */
+.q-label {
+  position: absolute; top: 16px; right: 18px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  font-weight: 500;
+  padding: 4px 10px; border-radius: 100px;
+  opacity: .65;
+}
+.q1 .q-label { background: #FEF3C7; color: #92400E; }
+.q2 .q-label { background: #DBEAFE; color: #1E40AF; }
+.q3 .q-label { background: #D1FAE5; color: #065F46; }
+.q4 .q-label { background: #F1F1EF; color: #555550; }
+
+/* Quadrant title */
+.q-title {
+  font-family: 'Instrument Serif', serif;
+  font-size: 17px; line-height: 1.2;
+  color: var(--ink); letter-spacing: -0.01em;
+  padding-right: 80px;
+}
+
+/* Stakeholder block */
+.stakeholder {
+  background: rgba(255,255,255,.72);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 12px;
+  padding: 16px 18px;
+  backdrop-filter: blur(4px);
+}
+.q4 .stakeholder { background: rgba(255,255,255,.5); }
+
+.sh-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 10px;
+}
+.sh-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.sh-name {
+  font-size: 13px; font-weight: 600; color: var(--ink);
+  line-height: 1.2;
+}
+.sh-items {
+  display: flex; flex-direction: column; gap: 5px;
+  padding-left: 18px;
+}
+.sh-item {
+  font-size: 12px; color: var(--ink-mid);
+  font-weight: 300; line-height: 1.5;
+  display: flex; align-items: flex-start; gap: 6px;
+}
+.sh-item::before {
+  content: '—';
+  color: var(--ink-dim);
+  font-size: 11px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  font-family: 'DM Mono', monospace;
+}
+
+/* Section separator inside quadrant */
+.sh-group-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--ink-dim);
+  padding: 0 4px; margin-top: 4px;
+}
+
+/* ── Footer ── */
+.footer {
+  max-width: 1100px; margin: 40px auto 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px;
+}
+.footer-note {
+  font-size: 12px; color: var(--ink-dim); font-weight: 300;
+}
+.footer-tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px; color: var(--ink-dim);
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  body { padding: 28px 20px 60px; }
+  .matrix { grid-template-columns: 20px 1fr; grid-template-rows: repeat(4, auto); }
+  .axis-y { grid-row: auto; grid-column: 1; }
+  .header-title { font-size: 28px; }
+  .quadrant { padding: 20px 18px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="header-eyebrow">Analyse des parties prenantes · Projet</div>
+    <h1 class="header-title">Matrice Pouvoir / Intérêt<br><em>NFC + Digital Twin</em></h1>
+    <p class="header-sub">Cartographie des acteurs selon leur niveau de pouvoir sur le projet et leur degré d'intérêt dans sa réussite.</p>
+  </div>
+  <div class="header-legend">
+    <div class="legend-row"><div class="legend-dot" style="background:var(--q1-dot)"></div> Fort pouvoir · Fort intérêt — Gérer activement</div>
+    <div class="legend-row"><div class="legend-dot" style="background:var(--q2-dot)"></div> Fort pouvoir · Faible intérêt — Satisfaire &amp; informer</div>
+    <div class="legend-row"><div class="legend-dot" style="background:var(--q3-dot)"></div> Faible pouvoir · Fort intérêt — Impliquer &amp; écouter</div>
+    <div class="legend-row"><div class="legend-dot" style="background:var(--q4-dot)"></div> Faible pouvoir · Faible intérêt — Surveiller</div>
+  </div>
+</div>
+
+<!-- Axis X label -->
+<div class="axes-wrap">
+  <div class="axis-x">
+    <div class="axis-x-line"></div>
+    <span>Faible intérêt</span>
+    <span class="axis-x-arrow">←——→</span>
+    <span>Fort intérêt</span>
+    <div class="axis-x-line"></div>
+  </div>
+</div>
+
+<!-- Matrix -->
+<div class="matrix">
+
+  <!-- Y axis -->
+  <div class="axis-y">
+    <div class="axis-y-label">
+      <span>Faible pouvoir</span>
+      <span>↕</span>
+      <span>Fort pouvoir</span>
+    </div>
+  </div>
+
+  <!-- Q2 — Fort pouvoir / Faible intérêt -->
+  <div class="quadrant q2">
+    <span class="q-label">Fort pouvoir · Faible intérêt</span>
+    <div class="q-title">Satisfaire &amp; informer<br>sans surcharger</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q2-dot)"></div>
+        <div class="sh-name">Juridique / RGPD</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Conformité RGPD sur les données DT</div>
+        <div class="sh-item">Gestion des consentements utilisateurs</div>
+        <div class="sh-item">Règles de stockage des données</div>
+        <div class="sh-item">Mise à jour des conditions générales</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q2-dot)"></div>
+        <div class="sh-name">Cybersécurité</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Protocoles d'authentification et droits d'accès</div>
+        <div class="sh-item">Règles de stockage sécurisé des données</div>
+        <div class="sh-item">Mécanismes de monitoring et protection</div>
+        <div class="sh-item">Protection contre les attaques NFC</div>
+        <div class="sh-item">Risques de fraude NFC · Conformité sécurité</div>
+      </div> -->
+    </div>
+  </div>
+
+  <!-- Q1 — Fort pouvoir / Fort intérêt -->
+  <div class="quadrant q1">
+    <span class="q-label">Fort pouvoir · Fort intérêt</span>
+    <div class="q-title">Gérer activement —<br>décideurs clés du projet</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">DSI / IT</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Intégration NFC dans les systèmes existants</div>
+        <div class="sh-item">Gestion des API et plateformes Digital Twin</div>
+        <div class="sh-item">Sécurité, architecture et maintenance technique</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">Direction Clients</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Nouveauté produit pour les clients</div>
+        <div class="sh-item">Réduction de l'impact sur les appels entrants</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">Direction Innovation</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Portage et valorisation des produits innovants</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">Direction Achats</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Identification et sélection des fournisseurs NFC</div>
+        <div class="sh-item">Négociation des contrats et des coûts</div>
+        <div class="sh-item">Gestion des approvisionnements composants box</div>
+        <div class="sh-item">Sécurisation de la chaîne d'approvisionnement</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">DAF</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Validation du budget projet</div>
+        <div class="sh-item">Analyse du coût des équipements et solutions</div>
+        <div class="sh-item">Suivi de la rentabilité et évaluation du ROI</div>
+      </div> -->
+    </div>
+  </div>
+
+  <!-- Q4 — Faible pouvoir / Faible intérêt -->
+  <div class="quadrant q4">
+    <span class="q-label">Faible pouvoir · Faible intérêt</span>
+    <div class="q-title">Surveiller —<br>informer ponctuellement</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q4-dot)"></div>
+        <div class="sh-name">Marketing</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Expliquer et valoriser la nouvelle fonctionnalité</div>
+        <div class="sh-item">Accompagner l'adoption client</div>
+        <div class="sh-item">Campagnes innovation Numérique Responsable</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q4-dot)"></div>
+        <div class="sh-name">Data / Analytics</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Nouvelles données d'usage générées par le DT</div>
+        <div class="sh-item">Analyses comportementales clients</div>
+        <div class="sh-item">Optimisation produit via la data</div>
+      </div> -->
+    </div>
+  </div>
+
+  <!-- Q3 — Faible pouvoir / Fort intérêt -->
+  <div class="quadrant q3">
+    <span class="q-label">Faible pouvoir · Fort intérêt</span>
+    <div class="q-title">Impliquer &amp; écouter —<br>premiers impactés</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q3-dot)"></div>
+        <div class="sh-name">Téléconseillers · Support · SAV</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Diagnostiquer les nouveaux problèmes NFC</div>
+        <div class="sh-item">Comprendre le fonctionnement du Digital Twin</div>
+        <div class="sh-item">Gérer les nouveaux cas de support associés</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q3-dot)"></div>
+        <div class="sh-name">Direction Logistique / Supply Chain</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Modification du processus d'approvisionnement</div>
+        <div class="sh-item">Gestion des nouveaux composants NFC</div>
+        <div class="sh-item">Stockage, distribution et retours SAV</div>
+      </div> -->
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q3-dot)"></div>
+        <div class="sh-name">Clients / Utilisateurs des box</div>
+      </div>
+      <!-- <div class="sh-items">
+        <div class="sh-item">Nouvelle manière d'interagir avec la box via NFC</div>
+        <div class="sh-item">Adoption de la fonctionnalité NFC</div>
+        <div class="sh-item">Découverte des nouvelles fonctionnalités DT</div>
+      </div> -->
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  <!-- <div class="footer-note">Matrice générée dans le cadre du business case NFC + Digital Twin · Opérateur Télécom 2025</div>
+  <div class="footer-tag">Pouvoir → capacité à influencer les décisions · Intérêt → degré d'implication dans les résultats</div> -->
+</div>
+
+<!-- Axis X label -->
+<div class="axes-wrap">
+  <div class="axis-x">
+    <div class="axis-x-line"></div>
+    <span>Faible intérêt</span>
+    <span class="axis-x-arrow">←——→</span>
+    <span>Fort intérêt</span>
+    <div class="axis-x-line"></div>
+  </div>
+</div>
+
+<!-- Matrix -->
+<div class="matrix">
+
+  <!-- Y axis -->
+  <div class="axis-y">
+    <div class="axis-y-label">
+      <span>Faible pouvoir</span>
+      <span>↕</span>
+      <span>Fort pouvoir</span>
+    </div>
+  </div>
+
+  <!-- Q2 — Fort pouvoir / Faible intérêt -->
+  <div class="quadrant q2">
+    <span class="q-label">Fort pouvoir · Faible intérêt</span>
+    <div class="q-title">Satisfaire &amp; informer<br>sans surcharger</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q2-dot)"></div>
+        <div class="sh-name">Juridique / RGPD</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Conformité RGPD sur les données DT</div>
+        <div class="sh-item">Gestion des consentements utilisateurs</div>
+        <div class="sh-item">Règles de stockage des données</div>
+        <div class="sh-item">Mise à jour des conditions générales</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q2-dot)"></div>
+        <div class="sh-name">Cybersécurité</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Protocoles d'authentification et droits d'accès</div>
+        <div class="sh-item">Règles de stockage sécurisé des données</div>
+        <div class="sh-item">Mécanismes de monitoring et protection</div>
+        <div class="sh-item">Protection contre les attaques NFC</div>
+        <div class="sh-item">Risques de fraude NFC · Conformité sécurité</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q1 — Fort pouvoir / Fort intérêt -->
+  <div class="quadrant q1">
+    <span class="q-label">Fort pouvoir · Fort intérêt</span>
+    <div class="q-title">Gérer activement —<br>décideurs clés du projet</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">DSI / IT</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Intégration NFC dans les systèmes existants</div>
+        <div class="sh-item">Gestion des API et plateformes Digital Twin</div>
+        <div class="sh-item">Sécurité, architecture et maintenance technique</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">Direction Clients</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Nouveauté produit pour les clients</div>
+        <div class="sh-item">Réduction de l'impact sur les appels entrants</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">Direction Innovation</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Portage et valorisation des produits innovants</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">Direction Achats</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Identification et sélection des fournisseurs NFC</div>
+        <div class="sh-item">Négociation des contrats et des coûts</div>
+        <div class="sh-item">Gestion des approvisionnements composants box</div>
+        <div class="sh-item">Sécurisation de la chaîne d'approvisionnement</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q1-dot)"></div>
+        <div class="sh-name">DAF</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Validation du budget projet</div>
+        <div class="sh-item">Analyse du coût des équipements et solutions</div>
+        <div class="sh-item">Suivi de la rentabilité et évaluation du ROI</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q4 — Faible pouvoir / Faible intérêt -->
+  <div class="quadrant q4">
+    <span class="q-label">Faible pouvoir · Faible intérêt</span>
+    <div class="q-title">Surveiller —<br>informer ponctuellement</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q4-dot)"></div>
+        <div class="sh-name">Marketing</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Expliquer et valoriser la nouvelle fonctionnalité</div>
+        <div class="sh-item">Accompagner l'adoption client</div>
+        <div class="sh-item">Campagnes innovation Numérique Responsable</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q4-dot)"></div>
+        <div class="sh-name">Data / Analytics</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Nouvelles données d'usage générées par le DT</div>
+        <div class="sh-item">Analyses comportementales clients</div>
+        <div class="sh-item">Optimisation produit via la data</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q3 — Faible pouvoir / Fort intérêt -->
+  <div class="quadrant q3">
+    <span class="q-label">Faible pouvoir · Fort intérêt</span>
+    <div class="q-title">Impliquer &amp; écouter —<br>premiers impactés</div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q3-dot)"></div>
+        <div class="sh-name">Téléconseillers · Support · SAV</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Diagnostiquer les nouveaux problèmes NFC</div>
+        <div class="sh-item">Comprendre le fonctionnement du Digital Twin</div>
+        <div class="sh-item">Gérer les nouveaux cas de support associés</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q3-dot)"></div>
+        <div class="sh-name">Direction Logistique / Supply Chain</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Modification du processus d'approvisionnement</div>
+        <div class="sh-item">Gestion des nouveaux composants NFC</div>
+        <div class="sh-item">Stockage, distribution et retours SAV</div>
+      </div>
+    </div>
+
+    <div class="stakeholder">
+      <div class="sh-header">
+        <div class="sh-dot" style="background:var(--q3-dot)"></div>
+        <div class="sh-name">Clients / Utilisateurs des box</div>
+      </div>
+      <div class="sh-items">
+        <div class="sh-item">Nouvelle manière d'interagir avec la box via NFC</div>
+        <div class="sh-item">Adoption de la fonctionnalité NFC</div>
+        <div class="sh-item">Découverte des nouvelles fonctionnalités DT</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <div class="footer-note">Matrice générée dans le cadre du business case NFC + Digital Twin · Opérateur Télécom 2025</div>
+  <div class="footer-tag">Pouvoir → capacité à influencer les décisions · Intérêt → degré d'implication dans les résultats</div>
+</div>
+
+</body>
+</html>
